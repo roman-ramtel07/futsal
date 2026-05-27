@@ -220,7 +220,19 @@ const PlayTab: React.FC<{
                 </div>
                 {searchQuery ? (
                   searchResults.length > 0 ? (
-                    searchResults.map((s, i) => (
+                    searchResults.map((s, i) => {
+                      const renderHighlighted = (text: string) => {
+                        const matchIndex = text.toLowerCase().indexOf(searchQuery.toLowerCase());
+                        if (matchIndex === -1) return text;
+                        return (
+                          <>
+                            {text.substring(0, matchIndex)}
+                            <span className="font-bold text-primary">{text.substring(matchIndex, matchIndex + searchQuery.length)}</span>
+                            {text.substring(matchIndex + searchQuery.length)}
+                          </>
+                        );
+                      };
+                      return (
                       <div
                         key={i}
                         onClick={() => {
@@ -235,14 +247,14 @@ const PlayTab: React.FC<{
                         </span>
                         <div className="flex flex-col">
                           <span className="text-[14px] text-on-surface font-medium">
-                            {s.name}
+                            {renderHighlighted(s.name)}
                           </span>
                           <span className="text-[10px] text-on-surface-variant uppercase">
-                            {s.location}
+                            {renderHighlighted(s.location)}
                           </span>
                         </div>
                       </div>
-                    ))
+                    )})
                   ) : (
                     <div className="px-4 py-6 text-center text-[12px] text-on-surface-variant">
                       No results found for "{searchQuery}"
@@ -894,12 +906,27 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
       location: "Patan Futsal",
     },
   ]);
+  const [inviteSort, setInviteSort] = useState<"Date (Newest)" | "Date (Oldest)" | "Team (A-Z)" | "Team (Z-A)">("Date (Newest)");
   const [showMapForId, setShowMapForId] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
+  const parseDateForSort = (dateStr: string) => {
+    const parsed = Date.parse(dateStr.replace(/^[A-Za-z]+, /, '').replace(' - ', ' 2026 '));
+    return isNaN(parsed) ? 0 : parsed;
+  };
+
+  const sortedInvites = [...invites].sort((a, b) => {
+    if (inviteSort === "Date (Newest)") return parseDateForSort(b.date) - parseDateForSort(a.date);
+    if (inviteSort === "Date (Oldest)") return parseDateForSort(a.date) - parseDateForSort(b.date);
+    if (inviteSort === "Team (A-Z)") return a.team.localeCompare(b.team);
+    if (inviteSort === "Team (Z-A)") return b.team.localeCompare(a.team);
+    return 0;
+  });
+
+  const [bookingFilter, setBookingFilter] = useState<'All'|'Wins'|'Losses'|'Draws'>('All');
+
   const handleSync = () => {
     if (isSyncing) return;
-    triggerHaptic("light");
     setIsSyncing(true);
     setTimeout(() => {
       setIsSyncing(false);
@@ -980,6 +1007,14 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
     window.URL.revokeObjectURL(url);
   };
 
+  const filteredBookings = bookings.filter((b) => {
+    if (bookingFilter === 'All') return true;
+    if (bookingFilter === 'Wins') return b.score.includes('Won');
+    if (bookingFilter === 'Losses') return b.score.includes('Lost');
+    if (bookingFilter === 'Draws') return b.score.includes('Draw');
+    return true;
+  });
+
   // Match Insights D3 Chart (Last 10 matches win %)
   useEffect(() => {
     if (!svgRef.current) return;
@@ -1049,14 +1084,33 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
       {/* Match Invites Section */}
       {invites.length > 0 && (
         <section>
-          <h2 className="label-caps text-on-surface-variant mb-2 pl-1 flex items-center gap-1">
-            <span className="material-symbols-outlined text-[16px]">mail</span>{" "}
-            Match Invites
-          </h2>
+          <div className="flex items-center justify-between mb-2 pl-1 pr-1">
+            <h2 className="label-caps text-on-surface-variant flex items-center gap-1">
+              <span className="material-symbols-outlined text-[16px]">mail</span>{" "}
+              Match Invites
+            </h2>
+            <select
+              value={inviteSort}
+              onChange={(e) => {
+                triggerHaptic("light");
+                setInviteSort(e.target.value as any);
+              }}
+              className="text-[10px] uppercase font-bold pl-3 pr-7 py-0.5 rounded-full border border-outline-variant bg-surface-bright text-on-surface-variant transition-colors outline-none cursor-pointer appearance-none bg-no-repeat active:bg-surface-variant"
+              style={{ backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22currentColor%22%3E%3Cpath%20d%3D%22M7%2010l5%205%205-5z%22%2F%3E%3C%2Fsvg%3E")', backgroundPosition: 'calc(100% - 6px) center', backgroundSize: '12px' }}
+            >
+              <option value="Date (Newest)">Date (Newest)</option>
+              <option value="Date (Oldest)">Date (Oldest)</option>
+              <option value="Team (A-Z)">Team (A-Z)</option>
+              <option value="Team (Z-A)">Team (Z-A)</option>
+            </select>
+          </div>
           <div className="flex flex-col gap-3">
-            {invites.map((invite) => (
-              <div
+            {sortedInvites.map((invite, index) => (
+              <motion.div
                 key={invite.id}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: index * 0.05 }}
                 className="bg-surface-bright rounded-2xl p-4 flex flex-col gap-3 border border-outline-variant shadow-sm relative overflow-hidden"
               >
                 <div className="absolute top-0 right-0 w-12 h-12 bg-primary/10 rounded-bl-[100%] flex items-start justify-end p-2 pointer-events-none">
@@ -1134,7 +1188,7 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
                         prev.filter((i) => i.id !== invite.id),
                       );
                     }}
-                    className="flex-1 bg-primary text-on-primary font-bold text-[12px] uppercase py-2 rounded-xl active:opacity-80 transition-opacity"
+                    className="flex-1 bg-primary text-on-primary font-bold text-[12px] uppercase py-[10px] rounded-xl active:opacity-80 transition-opacity flex items-center justify-center gap-1"
                   >
                     Accept
                   </button>
@@ -1145,12 +1199,37 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
                         prev.filter((i) => i.id !== invite.id),
                       );
                     }}
-                    className="flex-1 bg-surface-container text-on-surface font-bold text-[12px] uppercase py-2 rounded-xl border border-outline-variant active:bg-surface-variant transition-colors"
+                    className="flex-1 bg-surface-container text-on-surface font-bold text-[12px] uppercase py-[10px] rounded-xl border border-outline-variant active:bg-surface-variant transition-colors flex items-center justify-center gap-1"
                   >
                     Decline
                   </button>
+                  <button
+                    onClick={() => {
+                      triggerHaptic("medium");
+                      if (navigator.share) {
+                        navigator.share({
+                          title: "Match Invite",
+                          text: `Join the match against ${invite.team} at ${invite.location} on ${invite.date}!`,
+                        }).catch(() => {});
+                      }
+                    }}
+                    className="w-[38px] h-[38px] rounded-xl bg-surface-container border border-outline-variant flex items-center justify-center text-primary active:bg-surface-variant transition-colors shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">share</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      triggerHaptic("light");
+                      setInvites((prev) =>
+                        prev.filter((i) => i.id !== invite.id),
+                      );
+                    }}
+                    className="w-[38px] h-[38px] rounded-xl bg-surface-container border border-outline-variant flex items-center justify-center text-on-surface-variant active:bg-surface-variant transition-colors shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">block</span>
+                  </button>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </section>
@@ -1202,9 +1281,24 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
             {t("export_csv", lang)}
           </button>
         </div>
+        
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 scrollbar-hide">
+          {(['All', 'Wins', 'Losses', 'Draws'] as const).map((filter) => (
+            <button
+              key={filter}
+              onClick={() => {
+                triggerHaptic('light');
+                setBookingFilter(filter);
+              }}
+              className={`text-[10px] uppercase font-bold px-3 py-1.5 rounded-full transition-colors whitespace-nowrap border ${bookingFilter === filter ? 'bg-on-surface text-surface border-on-surface' : 'bg-surface-bright text-on-surface-variant border-outline-variant hover:bg-surface-variant'}`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
 
         <div className="flex flex-col gap-3">
-          {bookings.map((booking, idx) => (
+          {filteredBookings.length > 0 ? filteredBookings.map((booking, idx) => (
             <div
               key={idx}
               className="bg-surface-container rounded-2xl p-4 border border-outline-variant flex flex-col transition-transform active:scale-[0.98]"
@@ -1302,7 +1396,11 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
                 </div>
               )}
             </div>
-          ))}
+          )) : (
+            <div className="py-6 text-center text-[12px] text-on-surface-variant uppercase font-bold">
+              No matching bookings
+            </div>
+          )}
         </div>
       </section>
 
@@ -1384,6 +1482,20 @@ const ActivityTab: React.FC<{ lang: "en" | "ne" }> = ({ lang }) => {
             </ResponsiveContainer>
           </div>
         </div>
+
+        <div className="bg-surface-container rounded-2xl p-4 border border-outline-variant shadow-sm relative mt-4">
+          <p className="text-[10px] uppercase font-bold text-on-surface-variant mb-2.5 flex items-center gap-1">
+            <span className="material-symbols-outlined text-[14px]">
+              emoji_objects
+            </span>{" "}
+            Key Takeaways
+          </p>
+          <ul className="text-[12px] text-on-surface-variant list-disc pl-4 space-y-1.5 flex flex-col">
+            <li><strong className="text-on-surface">Most goals scored</strong> in 1st half of recent games.</li>
+            <li>Conceded 30% fewer goals when playing against defensive formations.</li>
+            <li>Birat T. assisted 50% of the highest-rated MVP plays.</li>
+          </ul>
+        </div>
       </section>
     </motion.div>
   );
@@ -1395,7 +1507,7 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
   const [squadColor, setSquadColor] = useState("bg-primary");
   const [isScanning, setIsScanning] = useState(false);
   const [selectedMember, setSelectedMember] = useState<any>(null);
-  const [isComparingMode, setIsComparingMode] = useState(false);
+  const [compareTeam, setCompareTeam] = useState("None");
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showShareToast, setShowShareToast] = useState(false);
   const [showAddFriendsModal, setShowAddFriendsModal] = useState(false);
@@ -1849,15 +1961,20 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
             </button>
           </h2>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
+            <select
+              value={compareTeam}
+              onChange={(e) => {
                 triggerHaptic("light");
-                setIsComparingMode(!isComparingMode);
+                setCompareTeam(e.target.value);
               }}
-              className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border transition-colors ${isComparingMode ? "bg-[#cd7f32]/20 text-[#cd7f32] border-[#cd7f32]/50" : "bg-surface-bright text-on-surface-variant border-outline-variant hover:bg-surface-variant"}`}
+              className={`text-[10px] uppercase font-bold pl-3 pr-7 py-0.5 rounded-full border transition-colors outline-none cursor-pointer appearance-none bg-no-repeat ${compareTeam !== "None" ? "bg-[#cd7f32]/20 text-[#cd7f32] border-[#cd7f32]/50" : "bg-surface-bright text-on-surface-variant border-outline-variant hover:bg-surface-variant"}`}
+              style={{ backgroundImage: 'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22currentColor%22%3E%3Cpath%20d%3D%22M7%2010l5%205%205-5z%22%2F%3E%3C%2Fsvg%3E")', backgroundPosition: 'calc(100% - 6px) center', backgroundSize: '12px' }}
             >
-              Compare
-            </button>
+              <option value="None">Compare</option>
+              <option value="Local Avg">Local Avg</option>
+              <option value="Patan Warriors">Patan Warriors</option>
+              <option value="Blasters">Blasters</option>
+            </select>
             <span className="text-[10px] bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full">
               Updated
             </span>
@@ -1870,12 +1987,12 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
               cy="50%"
               outerRadius="65%"
               data={[
-                { subject: "Offense", A: 85, B: 75, fullMark: 100 },
-                { subject: "Defense", A: 70, B: 85, fullMark: 100 },
-                { subject: "Speed", A: 90, B: 60, fullMark: 100 },
-                { subject: "Stamina", A: 65, B: 80, fullMark: 100 },
-                { subject: "Teamwork", A: 95, B: 70, fullMark: 100 },
-                { subject: "Agility", A: 80, B: 65, fullMark: 100 },
+                { subject: "Offense", A: 85, B: compareTeam !== "None" ? 75 : null, fullMark: 100 },
+                { subject: "Defense", A: 70, B: compareTeam !== "None" ? 85 : null, fullMark: 100 },
+                { subject: "Speed", A: 90, B: compareTeam !== "None" ? 60 : null, fullMark: 100 },
+                { subject: "Stamina", A: 65, B: compareTeam !== "None" ? 80 : null, fullMark: 100 },
+                { subject: "Teamwork", A: 95, B: compareTeam !== "None" ? 70 : null, fullMark: 100 },
+                { subject: "Agility", A: 80, B: compareTeam !== "None" ? 65 : null, fullMark: 100 },
               ]}
             >
               <PolarGrid stroke="#6b7280" strokeOpacity={0.2} />
@@ -1890,9 +2007,9 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
                 fill="#10b981"
                 fillOpacity={0.4}
               />
-              {isComparingMode && (
+              {compareTeam !== "None" && (
                 <Radar
-                  name="Local Avg"
+                  name={compareTeam}
                   dataKey="B"
                   stroke="#cd7f32"
                   fill="#cd7f32"
@@ -1919,15 +2036,14 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
             <span className="text-[16px] mono font-bold text-primary">68%</span>
           </div>
         </div>
-        {isComparingMode && (
+        {compareTeam !== "None" && (
           <div className="flex items-center justify-center gap-4 mt-2 mb-2 text-[10px] font-bold uppercase">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-[#10b981]"></span> Valley
               Strikers
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#cd7f32]"></span> Local
-              Avg
+              <span className="w-2 h-2 rounded-full bg-[#cd7f32]"></span> {compareTeam}
             </span>
           </div>
         )}
@@ -1938,21 +2054,44 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
         <h2 className="label-caps text-on-surface-variant mb-3">Team Chat</h2>
         <div className="bg-surface-container rounded-2xl flex flex-col h-[280px] border border-outline-variant overflow-hidden">
           <div className="flex-1 p-3 overflow-y-auto flex flex-col gap-3">
-            {chatMessages.map((msg, i) => (
-              <div
-                key={i}
-                className={`flex flex-col ${msg.sender === "You" ? "items-end" : "items-start"}`}
-              >
-                <span className="text-[10px] text-on-surface-variant mb-1 font-bold ml-1 mr-1">
-                  {msg.sender} • {msg.time}
-                </span>
-                <div
-                  className={`px-3 py-2 rounded-xl text-[13px] max-w-[85%] ${msg.sender === "You" ? "bg-primary text-on-primary rounded-tr-sm" : "bg-surface-bright text-on-surface border border-outline-variant rounded-tl-sm"}`}
-                >
-                  {msg.text}
-                </div>
-              </div>
-            ))}
+            {chatMessages.map((msg, i) => {
+              const showDate = i === 0 || chatMessages[i - 1]?.date !== msg.date;
+              return (
+                <React.Fragment key={i}>
+                  {showDate && (
+                    <div className="flex justify-center my-2">
+                       <span className="text-[10px] font-bold text-on-surface-variant bg-surface-variant px-2 py-0.5 rounded-md uppercase">
+                         {msg.date || "Today"}
+                       </span>
+                    </div>
+                  )}
+                  <div
+                    className={`flex flex-col ${msg.sender === "You" ? "items-end" : "items-start"}`}
+                  >
+                    <span className="text-[10px] text-on-surface-variant mb-1 font-bold ml-1 mr-1">
+                      {msg.sender === "You" ? "You" : msg.sender} • {msg.time}
+                    </span>
+                    <div className="flex items-end gap-1">
+                      {msg.sender !== "You" && (
+                         <div className="w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[10px] font-bold mb-1 border border-primary/30">
+                           {msg.sender.charAt(0)}
+                         </div>
+                      )}
+                      <div
+                        className={`px-3 py-2 rounded-xl text-[13px] max-w-[85%] ${msg.sender === "You" ? "bg-primary text-on-primary rounded-tr-sm" : "bg-surface-bright text-on-surface border border-outline-variant rounded-tl-sm"}`}
+                      >
+                        {msg.text}
+                      </div>
+                      {msg.sender === "You" && (
+                         <span className="material-symbols-outlined text-[12px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+                            {msg.seen ? 'done_all' : 'check'}
+                         </span>
+                      )}
+                    </div>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </div>
           <div className="p-2 bg-surface border-t border-outline-variant flex items-center gap-2">
             <input
@@ -1973,6 +2112,8 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
                         hour: "2-digit",
                         minute: "2-digit",
                       }),
+                      date: "Today",
+                      seen: false,
                     },
                   ]);
                   setNewMsg("");
@@ -1992,6 +2133,8 @@ const TeamsTab: React.FC<{ needSub: boolean }> = ({ needSub }) => {
                         hour: "2-digit",
                         minute: "2-digit",
                       }),
+                      date: "Today",
+                      seen: false,
                     },
                   ]);
                   setNewMsg("");
@@ -2294,6 +2437,7 @@ const ProfileTab: React.FC<{
   const currentGames = 12;
   const progress = Math.min(currentGames / monthlyGoal, 1);
   const [showDashboard, setShowDashboard] = useState(false);
+  const [showExportOverlay, setShowExportOverlay] = useState(false);
 
   const radarData = [
     { subject: "Attacking", A: 120, fullMark: 150 },
@@ -2325,15 +2469,26 @@ const ProfileTab: React.FC<{
           </span>{" "}
           Kathmandu, Nepal
         </p>
-        <button
-          onClick={() => {
-            triggerHaptic("medium");
-            setShowDashboard(true);
-          }}
-          className="w-[200px] bg-primary/10 text-primary border border-primary/30 rounded-full py-2 font-bold text-[12px] uppercase active:bg-primary/20 transition-colors"
-        >
-          View Detailed Dashboard
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              triggerHaptic("medium");
+              setShowDashboard(true);
+            }}
+            className="w-[200px] bg-primary/10 text-primary border border-primary/30 rounded-full py-2 font-bold text-[12px] uppercase active:bg-primary/20 transition-colors"
+          >
+            View Detailed Dashboard
+          </button>
+          <button
+            onClick={() => {
+               triggerHaptic("medium");
+               setShowExportOverlay(true);
+            }}
+            className="w-[36px] h-[36px] bg-surface-container text-primary border border-outline-variant rounded-full flex items-center justify-center active:bg-surface-variant transition-colors shadow-sm"
+          >
+            <span className="material-symbols-outlined text-[16px]">ios_share</span>
+          </button>
+        </div>
       </div>
 
       {/* Dashboard Modal */}
@@ -2730,6 +2885,70 @@ const ProfileTab: React.FC<{
           </span>
         </button>
       </div>
+
+      <AnimatePresence>
+        {showExportOverlay && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface pointer-events-auto px-4 mt-safe">
+            <div className="absolute top-4 right-4 z-20">
+               <button
+                 onClick={() => {
+                   triggerHaptic("light");
+                   setShowExportOverlay(false);
+                 }}
+                 className="w-10 h-10 bg-surface-container text-on-surface border border-outline-variant rounded-full flex items-center justify-center"
+               >
+                  <span className="material-symbols-outlined text-[16px]">close</span>
+               </button>
+            </div>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-[#1C1F1D] text-white w-full max-w-[340px] aspect-[4/5] rounded-[32px] p-6 flex flex-col items-center justify-between border border-[#3e423f] shadow-2xl overflow-hidden relative"
+            >
+              <div className="absolute top-0 right-0 w-32 h-32 bg-primary/20 rounded-bl-[100%] pointer-events-none filter blur-xl"></div>
+              <div className="flex flex-col items-center relative z-10 w-full mt-4">
+                 <div className="w-16 h-16 bg-primary text-black rounded-full flex items-center justify-center text-[28px] tracking-wider anton mb-3 border-2 border-black">
+                   BT
+                 </div>
+                 <h2 className="anton text-[32px] uppercase tracking-wider text-white leading-none">
+                   Birat Thapa
+                 </h2>
+                 <p className="text-[#a1a1aa] text-[12px] font-bold mt-1 uppercase flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[14px]">bolt</span> Pro Ranked
+                 </p>
+              </div>
+              <div className="w-full relative z-10 -ml-4 -mt-2">
+                 <ResponsiveContainer width={260} height={200} className="mx-auto">
+                    <RadarChart cx="50%" cy="50%" outerRadius="60%" data={radarData}>
+                      <PolarGrid stroke="#3e423f" />
+                      <PolarAngleAxis dataKey="subject" tick={{ fill: "#a1a1aa", fontSize: 9, fontWeight: "bold" }} />
+                      <Radar dataKey="A" stroke="#10b981" fill="#10b981" fillOpacity={0.4} />
+                    </RadarChart>
+                 </ResponsiveContainer>
+              </div>
+              <div className="flex w-full justify-between items-end relative z-10 px-2 mt-auto">
+                 <div className="flex flex-col">
+                    <span className="text-[10px] text-[#a1a1aa] uppercase font-bold tracking-wider">Rating</span>
+                    <span className="anton text-[36px] text-primary leading-none">92.4</span>
+                 </div>
+                 <div className="flex items-center gap-1 mb-2 opacity-80">
+                     <span className="material-symbols-outlined text-[14px] text-white">sports_soccer</span>
+                     <span className="text-[10px] font-bold uppercase tracking-widest text-white">Futsal Nepal</span>
+                 </div>
+              </div>
+            </motion.div>
+            <div className="absolute bottom-12 flex items-center gap-4">
+               <button onClick={() => { triggerHaptic("medium"); setShowExportOverlay(false); }} className="h-[48px] px-6 bg-surface-container border border-outline-variant rounded-full text-[12px] font-bold uppercase tracking-wider shadow-sm flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px]">download</span> Save Image
+               </button>
+               <button onClick={() => { triggerHaptic("medium"); setShowExportOverlay(false); }} className="h-[48px] px-6 bg-primary text-on-primary rounded-full text-[12px] font-bold uppercase tracking-wider shadow-[0_4px_12px_rgba(16,185,129,0.3)] flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px]">share</span> Share
+               </button>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };
