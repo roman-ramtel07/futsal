@@ -88,8 +88,6 @@ const PlayTab: React.FC<{
   const [showToast, setShowToast] = useState(false);
   const [selectedDateIndex, setSelectedDateIndex] = useState(0);
   const [selectedMapPin, setSelectedMapPin] = useState<string | null>(null);
-  const [courtImages, setCourtImages] = useState<Record<string, string>>({});
-  const [isGenerating, setIsGenerating] = useState<Record<string, boolean>>({});
 
   const allCourtsForSuggest = [
     { name: "Chakrapath Arena", location: "Basundhara" },
@@ -105,27 +103,6 @@ const PlayTab: React.FC<{
           c.location.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : [];
-
-  const generateCourtImage = async (courtName: string, isIndoor: boolean) => {
-    triggerHaptic("medium");
-    setIsGenerating((prev) => ({ ...prev, [courtName]: true }));
-    try {
-      const prompt = `A cinematic illustration of an ${isIndoor ? "indoor futsal court with bright led lights" : "outdoor futsal court under the night sky"}, energetic, vibrant, fast-paced sports vibes. No text.`;
-      const response = await fetch("/api/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-      const data = await response.json();
-      if (data.imageUrl) {
-        setCourtImages((prev) => ({ ...prev, [courtName]: data.imageUrl }));
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsGenerating((prev) => ({ ...prev, [courtName]: false }));
-    }
-  };
 
   const next7Days = Array.from({ length: 7 }).map((_, i) => {
     const d = new Date();
@@ -570,36 +547,10 @@ const PlayTab: React.FC<{
               className="bg-surface-container rounded-2xl p-3 border border-outline-variant flex items-center gap-3 active:bg-surface-variant transition-colors"
               style={{ touchAction: "pan-y" }}
             >
-              <div className="w-14 h-14 bg-surface-bright border border-outline-variant rounded-xl flex items-center justify-center shrink-0 overflow-hidden relative">
-                {courtImages["Chakrapath Arena"] ? (
-                  <img
-                    src={courtImages["Chakrapath Arena"]}
-                    alt="Indoor Court"
-                    className="w-full h-full object-cover pointer-events-none"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-primary text-[24px] pointer-events-none">
-                      stadium
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        generateCourtImage("Chakrapath Arena", true);
-                      }}
-                      className="absolute inset-0 bg-surface/50 active:bg-primary/20 transition-colors flex items-center justify-center backdrop-blur-[2px]"
-                    >
-                      <span
-                        className={`material-symbols-outlined text-[18px] text-primary drop-shadow-sm ${isGenerating["Chakrapath Arena"] ? "animate-spin" : ""}`}
-                      >
-                        {isGenerating["Chakrapath Arena"]
-                          ? "sync"
-                          : "auto_awesome"}
-                      </span>
-                    </button>
-                  </>
-                )}
+              <div className="w-14 h-14 bg-surface-bright border border-outline-variant rounded-xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-primary text-[24px]">
+                  stadium
+                </span>
               </div>
               <div className="flex-1 min-w-0 pointer-events-none">
                 <div className="flex items-center gap-2">
@@ -664,36 +615,10 @@ const PlayTab: React.FC<{
               className="bg-surface-container rounded-2xl p-3 border border-outline-variant flex items-center gap-3 active:bg-surface-variant transition-colors"
               style={{ touchAction: "pan-y" }}
             >
-              <div className="w-14 h-14 bg-surface-bright border border-outline-variant rounded-xl flex items-center justify-center shrink-0 overflow-hidden relative">
-                {courtImages["Dhobighat Futsal"] ? (
-                  <img
-                    src={courtImages["Dhobighat Futsal"]}
-                    alt="Outdoor Court"
-                    className="w-full h-full object-cover pointer-events-none"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-secondary text-[24px] pointer-events-none">
-                      stadium
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        generateCourtImage("Dhobighat Futsal", false);
-                      }}
-                      className="absolute inset-0 bg-surface/50 active:bg-secondary/20 transition-colors flex items-center justify-center backdrop-blur-[2px]"
-                    >
-                      <span
-                        className={`material-symbols-outlined text-[18px] text-secondary drop-shadow-sm ${isGenerating["Dhobighat Futsal"] ? "animate-spin" : ""}`}
-                      >
-                        {isGenerating["Dhobighat Futsal"]
-                          ? "sync"
-                          : "auto_awesome"}
-                      </span>
-                    </button>
-                  </>
-                )}
+              <div className="w-14 h-14 bg-surface-bright border border-outline-variant rounded-xl flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-secondary text-[24px]">
+                  stadium
+                </span>
               </div>
               <div className="flex-1 min-w-0 pointer-events-none">
                 <div className="flex items-center gap-2">
